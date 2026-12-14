@@ -9,7 +9,8 @@ import math
 class TeleopUI(Node):
     def __init__(self):
         super().__init__('control_teleop_node')
-        self.publisher_ = self.create_publisher(AckermannDrive, '/Car_Ackrm', 10)
+        #self.publisher_ = self.create_publisher(AckermannDrive, '/Car_Ackrm', 10)
+        self.publisher_ = self.create_publisher(AckermannDrive, '/Car_Ackrm_Teleop', 10)
         self.current_speed = 0.0
         self.current_steering = 0.0
 

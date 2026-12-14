@@ -127,8 +127,16 @@ def generate_launch_description():
     condition=slam_is('gmapping')
 )
 
+    yolo_node = Node(
+    package='csen934_project_pkg',
+    executable='yolo_safety_node',
+    name='yolo_safety_node',
+    output='screen',
+    parameters=[{'use_sim_time': True}],
+    )
+
     return LaunchDescription([
         slam_arg, ui_node, noise_node, ekf_node, rqt_graph_node, yaw_node,
         plots_node, pc_to_laserscan_node, lidar_tf_node,
-        slam_toolbox_node, gmapping_node,
+        slam_toolbox_node, gmapping_node, yolo_node
     ])

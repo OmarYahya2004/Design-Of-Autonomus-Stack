@@ -1,4 +1,5 @@
 import math
+import numpy as np
 
 # from sensor_msgs.msg import PointCloud2, Image  # Duplicate (imported below)
 
@@ -51,8 +52,16 @@ LIO_SAM_FIELDS = [
 # 4. Command Callback
 def cmd_callback(msg):
     target_speed_kmh = msg.speed * 3.6
+    current_speed_kmh = driver.getCurrentSpeed()
     driver.setCruisingSpeed(target_speed_kmh)
     driver.setSteeringAngle(msg.steering_angle)
+    if abs(msg.speed) < 0.01:
+        driver.setBrakeIntensity(1.0)
+    elif not math.isnan(current_speed_kmh) and current_speed_kmh > target_speed_kmh + 1.0:
+        # Actively brake to shed high speed down to the target speed
+        driver.setBrakeIntensity(1.0)
+    else:
+        driver.setBrakeIntensity(0.0)
 
 # 5. Subscribers and Publishers
 sub = node.create_subscription(
@@ -72,6 +81,7 @@ clock_pub = node.create_publisher(Clock, '/clock', 10)
 
 #Initialize the camera publisher
 camera = sensors['camera']
+yolo_display = driver.getDevice('yolo_display')
 cam_pub = node.create_publisher(Image, '/front_camera/image_raw', 10)
 last_cam_t = -1.0
 CAM_PERIOD = 0.1  # 10 Hz
@@ -89,6 +99,23 @@ last_lidar_t = -1.0
 last_lidar_debug_t = -1.0
 lidar_publish_count = 0
 last_tf_debug_t = -1.0
+
+def yolo_image_callback(msg):
+    if not yolo_display:
+        return
+    # Convert ROS bgr8 -> RGB bytes for Webots Display.RGB
+    bgr = np.frombuffer(msg.data, dtype=np.uint8).reshape((msg.height, msg.width, 3))
+    rgb_bytes = bgr[:, :, ::-1].tobytes()
+    ir = yolo_display.imageNew(rgb_bytes, yolo_display.RGB, msg.width, msg.height)
+    yolo_display.imagePaste(ir, 0, 0, False)
+    yolo_display.imageDelete(ir)
+
+yolo_sub = node.create_subscription(
+    Image,
+    '/yolo/annotated_image',
+    yolo_image_callback,
+    10
+)
 
 
 # 6. The Main Webots Execution Loop
