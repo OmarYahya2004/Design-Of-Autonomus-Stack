@@ -31,7 +31,7 @@ class YoloSafetyNode(Node):
         self.model_name = self.declare_parameter('model', 'yolov8n.pt').value
         self.conf_thresh = self.declare_parameter('confidence', 0.25).value
         # Fraction of image height that triggers stop / avoid
-        self.ped_slow_h = self.declare_parameter('pedestrian_slow_height_ratio', 0.20).value
+        self.ped_slow_h = self.declare_parameter('pedestrian_slow_height_ratio', 0.12).value
         self.ped_stop_h = self.declare_parameter('pedestrian_stop_height_ratio', 0.65).value
         self.obs_avoid_h = self.declare_parameter('obstacle_avoid_height_ratio', 0.32).value
         self.obs_stop_h = self.declare_parameter('obstacle_stop_height_ratio', 0.50).value
@@ -47,6 +47,7 @@ class YoloSafetyNode(Node):
         self.override_active = False
         self.override_cmd = AckermannDrive()
         self.status_text = 'SAFE - TELEOP'
+        self.last_danger_time = 0.0
 
         # Subscriptions
         self.create_subscription(
@@ -144,8 +145,20 @@ class YoloSafetyNode(Node):
                 2,
             )
 
+        # YOLO drops the pedestrian for a frame or two when they get close (body cut off
+        # by the image edge). Without this, a single missed frame hands control back to
+        # teleop, which at high speed means full throttle into the pedestrian.
+        # So keep the last override until nothing has been seen for 1 s.
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if danger_level != 0:
+            self.last_danger_time = now
+        hold = (danger_level == 0 and self.override_active
+                and now - self.last_danger_time < 1.0)
+
         # Apply decision logic
-        if danger_level == 2 and self.teleop_cmd.speed > 0.0:
+        if hold:
+            pass  # keep previous override_cmd
+        elif danger_level == 2 and self.teleop_cmd.speed > 0.0:
             self.override_active = True
             self.override_cmd = AckermannDrive(speed=0.0, steering_angle=0.0)
         elif danger_level == 3 and self.teleop_cmd.speed > 0.0:

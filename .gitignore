@@ -10,3 +10,6 @@ __pycache__/
 run_sim.sh
 frames_*.gv
 frames_*.pdf
+
+# Local report (not tracked)
+YOLO_FIX_REPORT.md
